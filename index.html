@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AutoMemento</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#e74c3c" />
+  <style>
+    :root{
+      --brand:#e74c3c; --ink:#2d3436; --ok:#00b894; --warn:#e17055; --bad:#d63031;
+      --card: rgba(255,255,255,0.92); --chrome: rgba(255,255,255,0.85);
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      margin:0; padding:20px; min-height:100vh;
+      background: url('retro-fundal.png') no-repeat center/cover fixed;
+      backdrop-filter: blur(2px) brightness(0.92);
+    }
+    header{
+      display:flex; justify-content:space-between; align-items:center; gap:12px;
+      padding:10px 16px; border-radius:14px; background:var(--chrome); margin-bottom:16px;
+    }
+    .logo-title{display:flex; align-items:center; gap:10px}
+    .logo svg{width:44px; height:44px}
+    h1{margin:0; color:var(--ink); font-size:1.6rem}
+    .lang-auth{display:flex; gap:8px; align-items:center}
+    select, input[type="email"], input[type="password"]{
+      padding:10px; border-radius:10px; border:1px solid #ccc; font-size:14px;
+    }
+    button{padding:10px 14px; border:none; border-radius:10px; background:var(--brand); color:#fff; font-weight:600; cursor:pointer}
+    button.ghost{background:transparent; color:var(--brand); border:2px solid var(--brand)}
+    form{
+      background:var(--card); padding:16px; border-radius:16px; box-shadow:0 4px 12px rgba(0,0,0,.08); margin-bottom:18px;
+    }
+    label{display:block; margin-top:10px; font-weight:600; color:var(--ink)}
+    input[type="text"], input[type="date"]{width:100%; padding:10px; border:1px solid #ccc; border-radius:10px; margin-top:6px}
+    .cars{display:grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap:16px}
+    .car{background:var(--card); border-radius:16px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,.08)}
+    .car h3{margin:0 0 8px; color:var(--brand)}
+    .status{margin:6px 0}
+    .status .ok{color:var(--ok); font-weight:700}
+    .status .warn{color:var(--warn); font-weight:700}
+    .status .bad{color:var(--bad); font-weight:700}
+    .toolbar{display:flex; gap:10px; margin-top:10px}
+    .search{display:flex; justify-content:center; margin:14px 0}
+    .search input{max-width:420px}
+    .hint{font-size:12px; opacity:.8; margin-top:6px}
+    .auth{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+    .mini{font-size:12px}
+    @media (display-mode: standalone) {
+      body{padding-top:8px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-title">
+      <div class="logo">
+        <!-- Flat SVG pickup + clock -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32" fill="none" aria-label="AutoMemento logo">
+          <rect x="8" y="12" width="40" height="12" rx="2" fill="#e74c3c"/>
+          <circle cx="18" cy="24" r="4" fill="#2d3436"/>
+          <circle cx="38" cy="24" r="4" fill="#2d3436"/>
+          <circle cx="50" cy="10" r="8" stroke="#2d3436" stroke-width="2" fill="white"/>
+          <path d="M50 6v4l3 2" stroke="#2d3436" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1>AutoMemento</h1>
+    </div>
+    <div class="lang-auth">
+      <select id="lang">
+        <option value="ro">🇷🇴 RO</option><option value="hu">🇭🇺 HU</option>
+        <option value="de">🇩🇪 DE</option><option value="en">🇬🇧 EN</option>
+        <option value="es">🇪🇸 ES</option><option value="fr">🇫🇷 FR</option>
+      </select>
+      <div class="auth">
+        <input id="email" type="email" placeholder="Email" />
+        <input id="pass" type="password" placeholder="Parola" />
+        <button id="loginBtn">Login</button>
+        <button id="signupBtn" class="ghost">Sign up</button>
+        <button id="logoutBtn" style="display:none">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <form id="carForm">
+    <label data-i18n="plate">Număr înmatriculare</label>
+    <input id="plate" type="text" required />
+    <label data-i18n="rca">Data expirării RCA</label>
+    <input id="rca" type="date" />
+    <label data-i18n="rov">Data expirării Rovinietei</label>
+    <input id="rov" type="date" />
+    <label data-i18n="itp">Data expirării ITP</label>
+    <input id="itp" type="date" />
+    <label data-i18n="oil">Data schimbului de ulei</label>
+    <input id="oil" type="date" />
+    <div class="hint mini">🔔 Primești alertă zilnic cu 7 zile înainte de expirare (în aplicație). Pentru push în fundal e nevoie de FCM.</div>
+    <button type="submit" data-i18n="save">Salvează</button>
+  </form>
+
+  <h2 style="background:var(--chrome); padding:6px 10px; border-radius:10px;" data-i18n="list">Mașinile mele</h2>
+  <div class="search">
+    <input id="search" type="text" placeholder="🔍 Caută după număr..." />
+  </div>
+  <div id="cars" class="cars"></div>
+
+  <!-- Firebase compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    // ---------- i18n ----------
+    const t = {
+      ro:{plate:"Număr înmatriculare", rca:"Data expirării RCA", rov:"Data expirării Rovinietei", itp:"Data expirării ITP", oil:"Data schimbului de ulei", save:"Salvează", list:"Mașinile mele", edit:"✏️ Editează", del:"🗑️ Șterge", saved:"salvată"},
+      hu:{plate:"Rendszám", rca:"Kötelező biztosítás lejárata", rov:"Útdíj matrica lejárata", itp:"Műszaki vizsga lejárata", oil:"Olajcsere dátuma", save:"Mentés", list:"Autóim", edit:"✏️ Szerkesztés", del:"🗑️ Törlés", saved:"mentve"},
+      de:{plate:"Kennzeichen", rca:"Haftpflicht läuft ab", rov:"Vignette läuft ab", itp:"TÜV läuft ab", oil:"Ölwechsel am", save:"Speichern", list:"Meine Autos", edit:"✏️ Bearbeiten", del:"🗑️ Löschen", saved:"gespeichert"},
+      en:{plate:"License plate", rca:"Insurance expires", rov:"Road tax expires", itp:"MOT expires", oil:"Oil change date", save:"Save", list:"My cars", edit:"✏️ Edit", del:"🗑️ Delete", saved:"saved"},
+      es:{plate:"Matrícula", rca:"Seguro vence", rov:"Viñeta vence", itp:"ITV vence", oil:"Cambio de aceite", save:"Guardar", list:"Mis coches", edit:"✏️ Editar", del:"🗑️ Eliminar", saved:"guardado"},
+      fr:{plate:"Immatriculation", rca:"Assurance expire", rov:"Vignette expire", itp:"Contrôle technique expire", oil:"Vidange", save:"Enregistrer", list:"Mes voitures", edit:"✏️ Modifier", del:"🗑️ Supprimer", saved:"enregistrée"}
+    };
+    const langSel = document.getElementById("lang");
+    function applyI18n(){
+      const L = t[langSel.value];
+      document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=L[el.dataset.i18n]);
+      document.getElementById("search").placeholder = langSel.value==="ro"?"🔍 Caută după număr...":
+        langSel.value==="hu"?"🔍 Keresés rendszám alapján...":
+        langSel.value==="de"?"🔍 Nach Kennzeichen suchen...":
+        langSel.value==="en"?"🔍 Search by plate...":
+        langSel.value==="es"?"🔍 Buscar por matrícula...":"🔍 Rechercher par immatriculation...";
+    }
+    langSel.addEventListener("change", ()=>{localStorage.setItem("lang", langSel.value); applyI18n(); render();});
+    langSel.value = localStorage.getItem("lang") || "ro";
+    applyI18n();
+
+    // ---------- PWA register ----------
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js");
+    }
+
+    // ---------- Firebase ----------
+    const firebaseConfig = {
+      apiKey: "AIzaSyAXb_PmwGuEmxefqKymQnCornio126D1p0",
+      authDomain: "automemento-b3bc4.firebaseapp.com",
+      projectId: "automemento-b3bc4",
+      storageBucket: "automemento-b3bc4.firebasestorage.app",
+      messagingSenderId: "747591926319",
+      appId: "1:747591926319:web:16e82dfdf0ecd04ea2bcda"
+    };
+    const app = firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Enable offline persistence (falls back if multiple tabs incognito)
+    db.enablePersistence().catch(()=>{});
+
+    // ---------- Auth (email/password) ----------
+    const emailEl = document.getElementById("email");
+    const passEl = document.getElementById("pass");
+    const loginBtn = document.getElementById("loginBtn");
+    const signupBtn = document.getElementById("signupBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    loginBtn.onclick = async ()=>{
+      try{
+        await auth.signInWithEmailAndPassword(emailEl.value, passEl.value);
+      }catch(e){ alert(e.message); }
+    };
+    signupBtn.onclick = async ()=>{
+      try{
+        await auth.createUserWithEmailAndPassword(emailEl.value, passEl.value);
+      }catch(e){ alert(e.message); }
+    };
+    logoutBtn.onclick = ()=>auth.signOut();
+
+    auth.onAuthStateChanged(user=>{
+      if(user){
+        logoutBtn.style.display="inline-block";
+        emailEl.style.display=passEl.style.display=loginBtn.style.display=signupBtn.style.display="none";
+        load();
+      }else{
+        logoutBtn.style.display="none";
+        emailEl.style.display=passEl.style.display=loginBtn.style.display=signupBtn.style.display="inline-block";
+        cars = []; render();
+      }
+    });
+
+    // ---------- App state ----------
+    const carsDiv = document.getElementById("cars");
+    const form = document.getElementById("carForm");
+    const search = document.getElementById("search");
+    let cars = [];
+    let editingId = null;
+
+    function daysLeft(dateStr){
+      if(!dateStr) return null;
+      const now = new Date(); const d = new Date(dateStr);
+      return Math.ceil((d - now)/(1000*60*60*24));
+    }
+
+    function badge(label, dateStr){
+      if(!dateStr) return `<div class="status">${label}: —</div>`;
+      const left = daysLeft(dateStr);
+      const L = t[langSel.value];
+      if(left < 0) return `<div class="status"><span class="bad">❌ ${label}: ${dateStr}</span></div>`;
+      if(left <= 7) return `<div class="status"><span class="warn">⚠️ ${label}: ${dateStr} (${left} zile)</span></div>`;
+      return `<div class="status"><span class="ok">✅ ${label}: ${dateStr}</span></div>`;
+    }
+
+    function render(){
+      const q = search.value.toLowerCase();
+      carsDiv.innerHTML = "";
+      cars.filter(c => c.plate.toLowerCase().includes(q)).forEach(c => {
+        const el = document.createElement("div");
+        el.className = "car";
+        el.innerHTML = `
+          <h3>${c.plate}</h3>
+          ${badge("RCA", c.rca)}
+          ${badge("Rovinieta", c.rov)}
+          ${badge("ITP", c.itp)}
+          ${badge("Ulei", c.oil)}
+          <div class="toolbar">
+            <button class="ghost edit">${t[langSel.value].edit}</button>
+            <button class="ghost del">${t[langSel.value].del}</button>
+          </div>
+        `;
+        el.querySelector(".edit").onclick = ()=>{
+          editingId = c.id;
+          plate.value = c.plate; rca.value=c.rca||""; rov.value=c.rov||""; itp.value=c.itp||""; oil.value=c.oil||"";
+          window.scrollTo({top:0, behavior:"smooth"});
+        };
+        el.querySelector(".del").onclick = async ()=>{
+          if(confirm("Sigur?")){
+            await db.collection("users").doc(auth.currentUser.uid).collection("cars").doc(c.id).delete();
+          }
+        };
+        carsDiv.appendChild(el);
+      });
+    }
+    search.oninput = render;
+
+    async function load(){
+      if(!auth.currentUser) return;
+      db.collection("users").doc(auth.currentUser.uid).collection("cars").orderBy("plate")
+        .onSnapshot(snap=>{
+          cars = snap.docs.map(d=>({id:d.id, ...d.data()}));
+          render();
+        });
+    }
+
+    form.onsubmit = async (e)=>{
+      e.preventDefault();
+      if(!auth.currentUser){ alert("Te rog autentifică-te pentru backup în cloud."); return; }
+      const car = {
+        plate: plate.value.trim(),
+        rca: rca.value || null,
+        rov: rov.value || null,
+        itp: itp.value || null,
+        oil: oil.value || null,
+        updatedAt: new Date().toISOString()
+      };
+      const col = db.collection("users").doc(auth.currentUser.uid).collection("cars");
+      if(editingId){
+        await col.doc(editingId).set(car, {merge:true});
+        editingId = null;
+      }else{
+        // overwrite by plate if exists
+        const existing = (await col.where("plate","==",car.plate).get()).docs[0];
+        if(existing){ await col.doc(existing.id).set(car, {merge:true}); }
+        else { await col.add(car); }
+      }
+      form.reset();
+      const L = t[langSel.value];
+      if(Notification.permission==="granted") new Notification("AutoMemento", {body:`${car.plate} ${L.saved}`});
+    };
+
+    // Request Notification permission
+    if("Notification" in window && Notification.permission==="default"){
+      Notification.requestPermission();
+    }
+
+    // Daily check (runs on each app open)
+    function dailyCheck(){
+      cars.forEach(c=>{
+        ["rca","rov","itp","oil"].forEach(k=>{
+          const left = daysLeft(c[k]);
+          if(left !== null && left <= 7 && left >= 0){
+            const msg = `${c.plate}: ${k.toUpperCase()} în ${left} zile (${c[k]})`;
+            if(Notification.permission==="granted") new Notification("AutoMemento", {body:msg});
+          }
+        });
+      });
+    }
+    setInterval(dailyCheck, 60000); // also re-check periodically while app is open
+    document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) dailyCheck(); });
+  </script>
+</body>
+</html>
